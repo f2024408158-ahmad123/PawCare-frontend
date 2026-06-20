@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PawCare — My Pets</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    .pet-card { display:flex; flex-direction:column; gap:0.5rem; }
+    .pet-card h3 { font-size:1rem; margin:0; }
+    .pet-card .actions { display:flex; gap:0.5rem; margin-top:auto; padding-top:0.75rem; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a class="brand" href="/index.html">🐾 Paw<span>Care</span></a>
+    <div class="nav-links"></div>
+  </nav>
+
+  <div class="container">
+    <div class="flex flex-between" style="margin-bottom:1.5rem">
+      <h1 class="page-title" style="margin:0">My Pets</h1>
+      <button class="btn btn-accent" onclick="openModal()">+ Add Pet</button>
+    </div>
+
+    <div id="alert" class="alert hidden"></div>
+    <div class="card-grid" id="pets-grid">
+      <p class="text-muted">Loading…</p>
+    </div>
+  </div>
+
+  <!-- Add Pet Modal -->
+  <div class="modal-overlay hidden" id="add-modal">
+    <div class="modal">
+      <div class="modal-title">Add New Pet</div>
+      <div id="modal-alert" class="alert hidden"></div>
+      <div class="form-group">
+        <label>Name *</label>
+        <input id="f-name" placeholder="Buddy" />
+      </div>
+      <div class="form-group">
+        <label>Species *</label>
+        <select id="f-species">
+          <option>Dog</option><option>Cat</option><option>Bird</option>
+          <option>Rabbit</option><option>Fish</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Breed</label>
+        <input id="f-breed" placeholder="Labrador" />
+      </div>
+      <div class="form-group">
+        <label>Age (years)</label>
+        <input id="f-age" type="number" min="0" placeholder="3" />
+      </div>
+      <div class="form-group">
+        <label>Photo URL</label>
+        <input id="f-photo" placeholder="https://..." />
+      </div>
+      <div class="flex gap-1" style="margin-top:1rem;justify-content:flex-end">
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="addPet()">Add Pet</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+    const emoji = { Dog:'🐶',Cat:'🐱',Bird:'🐦',Rabbit:'🐰',Fish:'🐟',Other:'🐾' };
+
+    async function loadPets() {
+      const pets = await apiFetch('/api/pets');
+      const grid = document.getElementById('pets-grid');
+      if (!pets.length) {
+        grid.innerHTML = '<p class="text-muted">No pets yet. Click "Add Pet" to get started!</p>';
+        return;
+      }
+      grid.innerHTML = pets.map(p => `
+        <div class="card pet-card">
+          <div style="font-size:2.4rem;text-align:center">${emoji[p.species] || '🐾'}</div>
+          <h3 style="text-align:center">${p.name}</h3>
+          <div class="text-muted" style="text-align:center">${p.species}${p.breed ? ' · '+p.breed : ''}</div>
+          ${p.age_years != null ? `<div class="text-muted" style="text-align:center">${p.age_years} year(s) old</div>` : ''}
+          <div class="actions">
+            <a class="btn btn-sm btn-primary" style="flex:1;text-align:center;text-decoration:none"
+               href="/pages/pet-profile.html?id=${p.id}">View</a>
+            <button class="btn btn-sm btn-danger" onclick="deletePet(${p.id}, '${p.name}')">Delete</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function openModal() { document.getElementById('add-modal').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('add-modal').classList.add('hidden'); }
+
+    async function addPet() {
+      const payload = {
+        name: document.getElementById('f-name').value.trim(),
+        species: document.getElementById('f-species').value,
+        breed: document.getElementById('f-breed').value.trim() || null,
+        age_years: document.getElementById('f-age').value ? parseInt(document.getElementById('f-age').value) : null,
+        photo_url: document.getElementById('f-photo').value.trim() || null,
+      };
+      if (!payload.name) { showAlert('modal-alert', 'Name is required'); return; }
+      try {
+        await apiFetch('/api/pets', { method: 'POST', body: JSON.stringify(payload) });
+        closeModal();
+        loadPets();
+      } catch (e) { showAlert('modal-alert', e.message); }
+    }
+
+    async function deletePet(id, name) {
+      if (!confirm(`Delete ${name} and all records? This cannot be undone.`)) return;
+      try {
+        await apiFetch(`/api/pets/${id}`, { method: 'DELETE' });
+        loadPets();
+      } catch (e) { showAlert('alert', e.message); }
+    }
+
+    loadPets();
+  </script>
+</body>
+</html>

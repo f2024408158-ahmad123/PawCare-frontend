@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PawCare — Dashboard</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a class="brand" href="/index.html">🐾 Paw<span>Care</span></a>
+    <div class="nav-links"></div>
+  </nav>
+
+  <div class="container">
+    <h1 class="page-title">Welcome back, <span id="username">...</span> 👋</h1>
+
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="label">Total Pets</div>
+        <div class="value" id="stat-pets">—</div>
+      </div>
+      <div class="stat-card" style="border-left-color:var(--accent)">
+        <div class="label">Vet Records</div>
+        <div class="value" id="stat-records" style="color:var(--accent)">—</div>
+      </div>
+      <div class="stat-card" style="border-left-color:#805ad5">
+        <div class="label">Upcoming Reminders</div>
+        <div class="value" id="stat-reminders" style="color:#805ad5">—</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem" class="dash-grid">
+      <div class="card">
+        <div class="flex flex-between" style="margin-bottom:1rem">
+          <strong>My Pets</strong>
+          <a class="btn btn-sm btn-primary" href="/pages/pets.html">View All</a>
+        </div>
+        <div id="pet-list"><p class="text-muted">Loading…</p></div>
+      </div>
+      <div class="card">
+        <div class="flex flex-between" style="margin-bottom:1rem">
+          <strong>Upcoming Reminders</strong>
+          <a class="btn btn-sm btn-accent" href="/pages/reminders.html">View All</a>
+        </div>
+        <div id="reminder-list"><p class="text-muted">Loading…</p></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+
+    const speciesEmoji = { Dog:'🐶', Cat:'🐱', Bird:'🐦', Rabbit:'🐰', Fish:'🐟', default:'🐾' };
+
+    async function loadDashboard() {
+      const [stats, pets, reminders] = await Promise.all([
+        apiFetch('/api/dashboard/stats'),
+        apiFetch('/api/pets'),
+        apiFetch('/api/reminders'),
+      ]);
+
+      document.getElementById('stat-pets').textContent = stats.total_pets;
+      document.getElementById('stat-records').textContent = stats.total_records;
+      document.getElementById('stat-reminders').textContent = stats.upcoming_reminders;
+
+      // Pets
+      const petDiv = document.getElementById('pet-list');
+      if (!pets.length) {
+        petDiv.innerHTML = '<p class="text-muted">No pets yet. <a href="/pages/pets.html">Add one!</a></p>';
+      } else {
+        petDiv.innerHTML = pets.slice(0, 4).map(p => `
+          <div class="flex gap-1" style="align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+            <span style="font-size:1.5rem">${speciesEmoji[p.species] || speciesEmoji.default}</span>
+            <div>
+              <div style="font-weight:600">${p.name}</div>
+              <div class="text-muted">${p.species}${p.breed ? ' · '+p.breed : ''}${p.age_years != null ? ' · '+p.age_years+'y' : ''}</div>
+            </div>
+          </div>`).join('');
+      }
+
+      // Reminders
+      const remDiv = document.getElementById('reminder-list');
+      if (!reminders.length) {
+        remDiv.innerHTML = '<p class="text-muted">No upcoming reminders.</p>';
+      } else {
+        remDiv.innerHTML = reminders.slice(0, 5).map(r => `
+          <div style="padding:8px 0;border-bottom:1px solid var(--border)">
+            <div style="font-weight:600">${r.reminder_type}</div>
+            <div class="text-muted">${r.due_date}${r.note ? ' · '+r.note : ''}</div>
+          </div>`).join('');
+      }
+    }
+
+    // Get user name from token payload
+    const token = getToken();
+    if (token) {
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        // fetch user name via /api/pets won't have name; just use stored or generic
+        document.getElementById('username').textContent = 'there';
+      } catch {}
+    }
+
+    loadDashboard();
+  </script>
+  <style>
+    @media (max-width: 640px) {
+      .dash-grid { grid-template-columns: 1fr !important; }
+    }
+  </style>
+</body>
+</html>

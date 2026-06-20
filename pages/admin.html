@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PawCare — Admin Panel</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+  <nav class="navbar">
+    <a class="brand" href="/index.html">🐾 Paw<span>Care</span></a>
+    <div class="nav-links"></div>
+  </nav>
+
+  <div class="container">
+    <h1 class="page-title">⚙️ Admin Panel</h1>
+    <div id="alert" class="alert hidden"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem" class="admin-grid">
+      <div class="card">
+        <strong style="display:block;margin-bottom:1rem">All Users</strong>
+        <div id="users-table"><p class="text-muted">Loading…</p></div>
+      </div>
+      <div class="card">
+        <strong style="display:block;margin-bottom:1rem">All Pets</strong>
+        <div id="pets-table"><p class="text-muted">Loading…</p></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAuth(); renderNav();
+
+    async function loadAdmin() {
+      try {
+        const [users, pets] = await Promise.all([
+          apiFetch('/api/admin/users'),
+          apiFetch('/api/admin/pets'),
+        ]);
+
+        document.getElementById('users-table').innerHTML = `<table>
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+          <tbody>${users.map(u=>`<tr>
+            <td>${u.id}</td><td>${u.name}</td><td>${u.email}</td>
+            <td><span class="badge ${u.role==='admin'?'badge-orange':''}">${u.role}</span></td>
+            <td><button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id})">Delete</button></td>
+          </tr>`).join('')}</tbody></table>`;
+
+        document.getElementById('pets-table').innerHTML = `<table>
+          <thead><tr><th>ID</th><th>Name</th><th>Species</th><th>Owner</th></tr></thead>
+          <tbody>${pets.map(p=>`<tr>
+            <td>${p.id}</td><td>${p.name}</td><td>${p.species}</td><td>#${p.user_id}</td>
+          </tr>`).join('')}</tbody></table>`;
+      } catch(e) {
+        showAlert('alert', 'Access denied — Admin only: ' + e.message);
+      }
+    }
+
+    async function deleteUser(id) {
+      if (!confirm('Delete user #'+id+' and all their data?')) return;
+      try { await apiFetch(`/api/admin/users/${id}`, {method:'DELETE'}); loadAdmin(); }
+      catch(e) { showAlert('alert', e.message); }
+    }
+
+    loadAdmin();
+  </script>
+  <style>
+    @media(max-width:640px){ .admin-grid{ grid-template-columns:1fr !important; } }
+  </style>
+</body>
+</html>

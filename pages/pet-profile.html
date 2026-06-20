@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PawCare — Pet Profile</title>
+  <link rel="stylesheet" href="/css/styles.css"/>
+  <style>
+    .profile-header {
+      display:flex; align-items:center; gap:1.5rem;
+      background:var(--surface); padding:1.5rem; border-radius:var(--radius);
+      box-shadow:var(--shadow); margin-bottom:1.5rem;
+    }
+    .profile-header .avatar { font-size:4rem; }
+    .profile-header h2 { font-size:1.6rem; margin-bottom:4px; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a class="brand" href="/index.html">🐾 Paw<span>Care</span></a>
+    <div class="nav-links"></div>
+  </nav>
+
+  <div class="container">
+    <a href="/pages/pets.html" style="color:var(--primary);font-size:0.9rem;text-decoration:none">← Back to My Pets</a>
+
+    <div class="profile-header mt-2" id="profile-header">
+      <div class="avatar">🐾</div>
+      <div>
+        <h2 id="pet-name">Loading…</h2>
+        <div class="text-muted" id="pet-details"></div>
+      </div>
+    </div>
+
+    <!-- Vet Records -->
+    <div class="card">
+      <div class="flex flex-between" style="margin-bottom:1rem">
+        <strong>Vet Records</strong>
+        <button class="btn btn-sm btn-primary" onclick="openAddRecord()">+ Add Record</button>
+      </div>
+      <div id="rec-alert" class="alert hidden"></div>
+      <div id="records-container"><p class="text-muted">Loading…</p></div>
+    </div>
+  </div>
+
+  <!-- Add Record Modal -->
+  <div class="modal-overlay hidden" id="rec-modal">
+    <div class="modal">
+      <div class="modal-title">Add Vet Record</div>
+      <div id="rec-modal-alert" class="alert hidden"></div>
+      <div class="form-group"><label>Visit Date *</label><input id="r-date" type="date"/></div>
+      <div class="form-group"><label>Record Type</label>
+        <select id="r-type">
+          <option>checkup</option><option>vaccination</option><option>surgery</option>
+          <option>emergency</option><option>dental</option><option>other</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Vet Name</label><input id="r-vet" placeholder="Dr. Ahmed"/></div>
+      <div class="form-group"><label>Diagnosis</label><textarea id="r-diag" rows="2"></textarea></div>
+      <div class="form-group"><label>Medication</label><textarea id="r-med" rows="2"></textarea></div>
+      <div class="form-group"><label>Notes</label><textarea id="r-notes" rows="2"></textarea></div>
+      <div class="flex gap-1" style="justify-content:flex-end;margin-top:1rem">
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveRecord()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAuth(); renderNav();
+    const petId = new URLSearchParams(location.search).get('id');
+    if (!petId) location.href='/pages/pets.html';
+    const emoji = { Dog:'🐶',Cat:'🐱',Bird:'🐦',Rabbit:'🐰',Fish:'🐟',Other:'🐾' };
+    const typeBadge = { checkup:'badge-blue', vaccination:'badge-green', surgery:'badge-orange', emergency:'', dental:'', other:'' };
+
+    async function loadProfile() {
+      const [pet, records] = await Promise.all([
+        apiFetch(`/api/pets/${petId}`),
+        apiFetch(`/api/pets/${petId}/records`),
+      ]);
+      document.querySelector('.avatar').textContent = emoji[pet.species] || '🐾';
+      document.getElementById('pet-name').textContent = pet.name;
+      document.getElementById('pet-details').textContent =
+        `${pet.species}${pet.breed ? ' · '+pet.breed : ''}${pet.age_years != null ? ' · '+pet.age_years+' year(s) old' : ''}`;
+      document.title = `PawCare — ${pet.name}`;
+
+      const rc = document.getElementById('records-container');
+      if (!records.length) { rc.innerHTML = '<p class="text-muted">No records yet.</p>'; return; }
+      rc.innerHTML = `<table>
+        <thead><tr><th>Date</th><th>Type</th><th>Vet</th><th>Diagnosis</th><th></th></tr></thead>
+        <tbody>${records.map(r=>`
+          <tr>
+            <td>${r.visit_date}</td>
+            <td><span class="badge ${typeBadge[r.record_type]||''}">${r.record_type}</span></td>
+            <td>${r.vet_name||'—'}</td>
+            <td>${r.diagnosis||'—'}</td>
+            <td><button class="btn btn-sm btn-danger" onclick="deleteRecord(${r.id})">Delete</button></td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    function openAddRecord() { document.getElementById('rec-modal').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('rec-modal').classList.add('hidden'); }
+
+    async function saveRecord() {
+      const payload = {
+        visit_date: document.getElementById('r-date').value,
+        record_type: document.getElementById('r-type').value,
+        vet_name: document.getElementById('r-vet').value.trim() || null,
+        diagnosis: document.getElementById('r-diag').value.trim() || null,
+        medication: document.getElementById('r-med').value.trim() || null,
+        notes: document.getElementById('r-notes').value.trim() || null,
+      };
+      if (!payload.visit_date) { showAlert('rec-modal-alert','Visit date is required'); return; }
+      try {
+        await apiFetch(`/api/pets/${petId}/records`, { method:'POST', body:JSON.stringify(payload) });
+        closeModal(); loadProfile();
+      } catch(e) { showAlert('rec-modal-alert', e.message); }
+    }
+
+    async function deleteRecord(id) {
+      if (!confirm('Delete this record?')) return;
+      try { await apiFetch(`/api/records/${id}`, {method:'DELETE'}); loadProfile(); }
+      catch(e) { showAlert('rec-alert', e.message); }
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>
